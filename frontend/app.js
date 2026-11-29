@@ -1,7 +1,7 @@
 /* Tavern Finance — frontend
  * Reads chain state via the Gno RPC abci_query vm/qeval endpoint (no wallet needed).
  * Writes go through the Adena wallet extension (window.adena.DoContract).
- * TESTNET ONLY (Onyx, chain-id onyx-1). Play money: testnet GNOT + ALE.
+ * TESTNET ONLY (Onyx, chain-id onyx-1). Play money: testnet GNOT + ALE + GNS.
  *
  * No yields are promised anywhere here. The vault APY is computed from swap
  * fees actually accrued on-chain; it reads 0 until fees exist.
@@ -12,10 +12,32 @@ const ALE_PATH = 'gno.land/r/' + DEPLOYER + '/ale_token';
 const SWAP_PATH = 'gno.land/r/' + DEPLOYER + '/tavern_swap';
 const LEND_PATH = 'gno.land/r/' + DEPLOYER + '/ale_lend';
 const VAULT_PATH = 'gno.land/r/' + DEPLOYER + '/mithril_vault';
+// GNS is GnoSwap's real governance token (gno.land/r/gnoswap/gns, 6
+// decimals) — not ours. The GNS pool is a second TavernSwap instance;
+// its GNS-side fees stay in the pool because the deployed Mithril
+// Vault only distributes GNOT + ALE (see realm/tavern_swap_gns).
+const GNS_PATH = 'gno.land/r/gnoswap/gns';
+const SWAP_GNS_PATH = 'gno.land/r/' + DEPLOYER + '/tavern_swap_gns';
 // Realm bech32 addresses (path-derived; used as Approve spenders).
 const SWAP_ADDR = 'g19jaldjf7h2x6m4dkkzrj3ltqeqc905wng29aw0';
+const SWAP_GNS_ADDR = 'g19u8arj9ymaumd47vf502krrlzdmcaa9ym2gnqw';
 const LEND_ADDR = 'g18rnt2tqzc6u0qqcsw6ms5xd8z7ewxngq4svfxm';
 const VAULT_ADDR = 'g1nwg7a8qs45q2wksla9g7zf8t24hac6elwzkylf';
+
+// Swap pairs: the Swap tab shows one pair at a time; both share the
+// same pool/trade/liquidity UI. ALE and GNS are both 6 decimals.
+const PAIRS = {
+  ale: { path: SWAP_PATH, addr: SWAP_ADDR, tokenPath: ALE_PATH, symbol: 'ALE',
+         quoteG2T: 'QuoteGnotToAle', quoteT2G: 'QuoteAleToGnot',
+         swapG2T: 'SwapGnotForAle', swapT2G: 'SwapAleForGnot',
+         poolNote: 'Constant-product AMM. 0.3% fee on every swap: 5/6 stays with LPs, 1/6 goes to the Mithril Vault. Price is the live pool ratio.' },
+  gns: { path: SWAP_GNS_PATH, addr: SWAP_GNS_ADDR, tokenPath: GNS_PATH, symbol: 'GNS',
+         quoteG2T: 'QuoteGnotToGns', quoteT2G: 'QuoteGnsToGnot',
+         swapG2T: 'SwapGnotForGns', swapT2G: 'SwapGnsForGnot',
+         poolNote: 'Constant-product AMM. 0.3% fee on every swap. GNOT-side: 5/6 stays with LPs, 1/6 goes to the Mithril Vault. GNS-side: the whole fee stays in the pool (the vault only distributes GNOT + ALE). Price is the live pool ratio.' },
+};
+let swapPair = 'ale'; // 'ale' | 'gns'
+const pairCfg = () => PAIRS[swapPair];
 
 const CHAIN_ID = 'onyx-1';
 const DEFAULT_RPC = 'https://rpc.latest.testnets.gno.land:443';
@@ -78,28 +100,43 @@ async function fetchHeight() {
 }
 
 async function refreshSwap() {
+  const cfg = pairCfg();
   const [res, fees, stats] = await Promise.all([
-    qeval(`${SWAP_PATH}.Reserves()`),
-    qeval(`${SWAP_PATH}.Fees()`),
-    qeval(`${SWAP_PATH}.SwapStats()`),
+    qeval(`${cfg.path}.Reserves()`),
+    qeval(`${cfg.path}.Fees()`),
+    qeval(`${cfg.path}.SwapStats()`),
   ]);
   const [g, a] = intsIn(res);
   poolG = g; poolA = a; // live reserves for the Add-Liquidity ratio auto-fill
+  $('swapPoolTitle').textContent = 'GNOT / ' + cfg.symbol + ' Pool';
+  $('swapResALabel').textContent = cfg.symbol + ' reserve';
   $('swapResG').textContent = ugnotToGnot(g) + ' GNOT';
-  $('swapResA').textContent = aleToAle(a) + ' ALE';
+  $('swapResA').textContent = aleToAle(a) + ' ' + cfg.symbol; // both tokens are 6 decimals
   $('swapPrice').textContent = g > 0
-    ? '1 GNOT = ' + (a / g).toFixed(4) + ' ALE · 1 ALE = ' + (g / a).toFixed(6) + ' GNOT'
+    ? '1 GNOT = ' + (a / g).toFixed(4) + ' ' + cfg.symbol + ' · 1 ' + cfg.symbol + ' = ' + (g / a).toFixed(6) + ' GNOT'
     : 'pool empty — first deposit sets the price';
   const [gf, af, vg, va] = intsIn(fees);
-  $('swapFees').textContent = ugnotToGnot(gf) + ' GNOT / ' + aleToAle(af) + ' ALE';
-  $('swapVaultCut').textContent = ugnotToGnot(vg) + ' GNOT / ' + aleToAle(va) + ' ALE';
+  $('swapFeesLabel').textContent = 'Fees collected (GNOT / ' + cfg.symbol + ')';
+  $('swapFees').textContent = ugnotToGnot(gf) + ' GNOT / ' + aleToAle(af) + ' ' + cfg.symbol;
+  $('swapVaultLabel').textContent = 'Vault cut of fees (GNOT / ' + cfg.symbol + ')';
+  $('swapVaultCut').textContent = ugnotToGnot(vg) + ' GNOT / ' + aleToAle(va) + ' ' + cfg.symbol;
   const [swaps, volG, volA] = intsIn(stats);
-  $('swapVolume').textContent = swaps + ' swaps · ' + ugnotToGnot(volG) + ' GNOT / ' + aleToAle(volA) + ' ALE';
-  const [ts] = intsIn(await qeval(`${SWAP_PATH}.TotalShares()`));
+  $('swapVolume').textContent = swaps + ' swaps · ' + ugnotToGnot(volG) + ' GNOT / ' + aleToAle(volA) + ' ' + cfg.symbol;
+  const [ts] = intsIn(await qeval(`${cfg.path}.TotalShares()`));
   $('swapShares').textContent = ts.toLocaleString('en-US');
   if (account) {
-    const [mine] = intsIn(await qeval(`${SWAP_PATH}.LPShares(address("${account.address}"))`));
+    const [mine] = intsIn(await qeval(`${cfg.path}.LPShares(address("${account.address}"))`));
     $('swapMyShares').textContent = mine.toLocaleString('en-US');
+  }
+}
+
+async function refreshGns() {
+  const [ts] = intsIn(await qeval(`${GNS_PATH}.TotalSupply()`));
+  $('gnsSupply').textContent = aleToAle(ts) + ' GNS'; // GNS is also 6 decimals
+  if (account) {
+    const [bal] = intsIn(await qeval(`${GNS_PATH}.BalanceOf(address("${account.address}"))`));
+    $('gnsBal').textContent = aleToAle(bal) + ' GNS';
+    $('walletGns').textContent = 'GNS: ' + aleToAle(bal);
   }
 }
 
@@ -184,7 +221,7 @@ async function refreshAll() {
   try {
     await fetchHeight();
     const alePrice = await refreshLend();
-    await Promise.all([refreshSwap(), refreshAle(), refreshVault(alePrice)]);
+    await Promise.all([refreshSwap(), refreshAle(), refreshGns(), refreshVault(alePrice)]);
     // Recompute the swap quote too: after a swap the pool moves, and a stale
     // quote + stale minOut makes the next identical swap revert on slippage.
     await updateQuote();
@@ -195,22 +232,42 @@ async function refreshAll() {
 
 /* ---------- swap quote ---------- */
 async function updateQuote() {
+  const cfg = pairCfg();
   const dir = $('swapDir').value;
   const amt = numInput('swapIn');
-  $('swapInUnit').textContent = dir === 'g2a' ? 'GNOT' : 'ALE';
-  $('swapOutUnit').textContent = dir === 'g2a' ? 'ALE' : 'GNOT';
+  $('swapInUnit').textContent = dir === 'g2a' ? 'GNOT' : cfg.symbol;
+  $('swapOutUnit').textContent = dir === 'g2a' ? cfg.symbol : 'GNOT';
   $('swapApproveBtn').classList.toggle('hidden', dir === 'g2a');
+  $('swapApproveBtn').textContent = 'Approve ' + cfg.symbol + ' first';
   if (!amt) { $('swapQuote').textContent = '—'; $('swapMinOut').textContent = '—'; return; }
   try {
     const base = dir === 'g2a' ? gnotToUgnot(amt) : aleToBase(amt);
-    const fn = dir === 'g2a' ? 'QuoteGnotToAle' : 'QuoteAleToGnot';
-    const [out] = intsIn(await qeval(`${SWAP_PATH}.${fn}(${base})`));
+    const fn = dir === 'g2a' ? cfg.quoteG2T : cfg.quoteT2G;
+    const [out] = intsIn(await qeval(`${cfg.path}.${fn}(${base})`));
     const fmt = dir === 'g2a' ? aleToAle : ugnotToGnot;
     $('swapQuote').textContent = fmt(out);
     $('swapMinOut').textContent = fmt(Math.floor(out * 995 / 1000));
   } catch (e) {
     $('swapQuote').textContent = 'quote failed: ' + e.message;
   }
+}
+
+/* ---------- swap pair selector ---------- */
+function setPair(p) {
+  if (!PAIRS[p] || p === swapPair) return;
+  swapPair = p;
+  const cfg = pairCfg();
+  $('pairAleBtn').classList.toggle('active', p === 'ale');
+  $('pairGnsBtn').classList.toggle('active', p === 'gns');
+  $('swapDir').options[0].textContent = 'GNOT → ' + cfg.symbol;
+  $('swapDir').options[1].textContent = cfg.symbol + ' → GNOT';
+  $('liqAleLabel').textContent = 'Add — ' + cfg.symbol;
+  $('liqApproveBtn').textContent = 'Approve ' + cfg.symbol;
+  $('swapPoolNote').textContent = cfg.poolNote;
+  $('swapDirNote').textContent = cfg.symbol + ' → GNOT needs a ' + cfg.symbol +
+    ' approval for the swap realm first. GNOT → ' + cfg.symbol + ' sends GNOT with the transaction.';
+  $('swapIn').value = '';
+  refreshAll();
 }
 
 /* ---------- Adena ---------- */
@@ -241,7 +298,7 @@ async function connectWallet() {
       setStatus(`Adena is on ${account.chainId} — switch to ${CHAIN_ID} (Onyx testnet).`, true);
       try { await a.SwitchNetwork(CHAIN_ID); } catch (_) { /* user may switch manually */ }
     } else {
-      setStatus('Wallet connected. Testnet GNOT + ALE only.');
+      setStatus('Wallet connected. Testnet GNOT + ALE + GNS only.');
     }
     await refreshAll();
   } catch (e) {
@@ -290,15 +347,19 @@ async function runTx(label, fn) {
   }
 }
 
-async function approveAle(spenderAddr, amountBase, label) {
+async function approveToken(tokenPath, spenderAddr, amountBase, label) {
   if (!account) { setStatus('Connect Adena first (top right).', true); return; }
   setStatus('Approving ' + label + '… confirm in Adena.');
   try {
-    const tx = await doContract(ALE_PATH, 'Approve', [spenderAddr, String(amountBase)], 0);
+    const tx = await doContract(tokenPath, 'Approve', [spenderAddr, String(amountBase)], 0);
     setStatus('Approved ' + label + '. Tx: ' + (tx && tx.hash ? tx.hash : 'pending'));
   } catch (e) {
     setStatus('Approve failed: ' + e.message, true);
   }
+}
+
+async function approveAle(spenderAddr, amountBase, label) {
+  return approveToken(ALE_PATH, spenderAddr, amountBase, label);
 }
 
 /* ---------- actions ---------- */
@@ -312,11 +373,15 @@ $('connectBtn').addEventListener('click', connectWallet);
 
 $('swapDir').addEventListener('change', updateQuote);
 $('swapIn').addEventListener('input', updateQuote);
+$('pairAleBtn').addEventListener('click', () => setPair('ale'));
+$('pairGnsBtn').addEventListener('click', () => setPair('gns'));
 $('swapApproveBtn').addEventListener('click', () => {
+  const cfg = pairCfg();
   const amt = needAmount('swapIn', 'amount'); if (!amt) return;
-  approveAle(SWAP_ADDR, aleToBase(amt), aleToBase(amt) + ' base ALE for the swap realm');
+  approveToken(cfg.tokenPath, cfg.addr, aleToBase(amt), aleToBase(amt) + ' base ' + cfg.symbol + ' for the swap realm');
 });
 $('swapBtn').addEventListener('click', () => {
+  const cfg = pairCfg();
   const amt = needAmount('swapIn', 'amount'); if (!amt) return;
   if (!$('swapQuote').textContent || $('swapQuote').textContent === '—' || $('swapQuote').textContent.startsWith('quote')) {
     setStatus('Wait for the quote to load first.', true); return;
@@ -324,20 +389,22 @@ $('swapBtn').addEventListener('click', () => {
   const dir = $('swapDir').value;
   const out = Number($('swapMinOut').textContent.replace(/,/g, '')) || 0;
   if (dir === 'g2a') {
-    runTx('Swap GNOT → ALE', () => [SWAP_PATH, 'SwapGnotForAle', [String(gnotToUgnot(out))], gnotToUgnot(amt)]);
+    runTx('Swap GNOT → ' + cfg.symbol, () => [cfg.path, cfg.swapG2T, [String(gnotToUgnot(out))], gnotToUgnot(amt)]);
   } else {
-    runTx('Swap ALE → GNOT', () => [SWAP_PATH, 'SwapAleForGnot', [String(aleToBase(amt)), String(gnotToUgnot(out))], 0]);
+    runTx('Swap ' + cfg.symbol + ' → GNOT', () => [cfg.path, cfg.swapT2G, [String(aleToBase(amt)), String(gnotToUgnot(out))], 0]);
   }
 });
 
 $('liqApproveBtn').addEventListener('click', () => {
-  const amt = needAmount('liqAle', 'ALE amount'); if (!amt) return;
-  approveAle(SWAP_ADDR, aleToBase(amt), aleToBase(amt) + ' base ALE for the swap realm');
+  const cfg = pairCfg();
+  const amt = needAmount('liqAle', cfg.symbol + ' amount'); if (!amt) return;
+  approveToken(cfg.tokenPath, cfg.addr, aleToBase(amt), aleToBase(amt) + ' base ' + cfg.symbol + ' for the swap realm');
 });
 $('liqAddBtn').addEventListener('click', () => {
+  const cfg = pairCfg();
   const g = needAmount('liqGnot', 'GNOT amount'); if (!g) return;
-  const a = needAmount('liqAle', 'ALE amount'); if (!a) return;
-  runTx('Add liquidity', () => [SWAP_PATH, 'AddLiquidity', [String(aleToBase(a))], gnotToUgnot(g)]);
+  const a = needAmount('liqAle', cfg.symbol + ' amount'); if (!a) return;
+  runTx('Add liquidity', () => [cfg.path, 'AddLiquidity', [String(aleToBase(a))], gnotToUgnot(g)]);
 });
 /* Auto-fill the other side of an Add Liquidity deposit at the live pool ratio.
    The realm rejects deposits whose ratio is off by more than 1%, so typing
@@ -353,8 +420,9 @@ $('liqAle').addEventListener('input', () => {
   if (a > 0 && poolG > 0 && poolA > 0) $('liqGnot').value = (a * poolG / poolA).toFixed(6);
 });
 $('liqRemoveBtn').addEventListener('click', () => {
+  const cfg = pairCfg();
   const s = needAmount('liqShares', 'share amount'); if (!s) return;
-  runTx('Remove liquidity', () => [SWAP_PATH, 'RemoveLiquidity', [String(Math.round(s))], 0]);
+  runTx('Remove liquidity', () => [cfg.path, 'RemoveLiquidity', [String(Math.round(s))], 0]);
 });
 
 $('faucetBtn').addEventListener('click', () => {

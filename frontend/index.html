@@ -24,6 +24,7 @@
       <span id="walletAddr"></span>
       <span id="walletBal"></span>
       <span id="walletAle"></span>
+      <span id="walletGns"></span>
     </div>
   </div>
 </header>
@@ -40,21 +41,26 @@
 
   <!-- ============ SWAP ============ -->
   <section id="tab-swap" class="tabpage">
+    <div class="pair-row">
+      <span class="pair-label">Pair:</span>
+      <button id="pairAleBtn" class="pairbtn active">GNOT / ALE</button>
+      <button id="pairGnsBtn" class="pairbtn">GNOT / GNS</button>
+    </div>
     <div class="grid">
       <div class="card">
         <p class="eyebrow">AMM Pool</p>
-        <h2>GNOT / ALE Pool</h2>
+        <h2 id="swapPoolTitle">GNOT / ALE Pool</h2>
         <table class="stats">
           <tr><td>GNOT reserve</td><td class="num" id="swapResG">—</td></tr>
-          <tr><td>ALE reserve</td><td class="num" id="swapResA">—</td></tr>
+          <tr><td id="swapResALabel">ALE reserve</td><td class="num" id="swapResA">—</td></tr>
           <tr><td>Price</td><td class="num hero-num" id="swapPrice">—</td></tr>
           <tr><td>Total LP shares</td><td class="num" id="swapShares">—</td></tr>
           <tr><td>Your LP shares</td><td class="num" id="swapMyShares">—</td></tr>
-          <tr><td>Fees collected (GNOT / ALE)</td><td class="num" id="swapFees">—</td></tr>
-          <tr><td>Vault cut of fees (GNOT / ALE)</td><td class="num" id="swapVaultCut">—</td></tr>
+          <tr><td id="swapFeesLabel">Fees collected (GNOT / ALE)</td><td class="num" id="swapFees">—</td></tr>
+          <tr><td id="swapVaultLabel">Vault cut of fees (GNOT / ALE)</td><td class="num" id="swapVaultCut">—</td></tr>
           <tr><td>Swaps / volume</td><td class="num" id="swapVolume">—</td></tr>
         </table>
-        <p class="note">Constant-product AMM. 0.3% fee on every swap: 5/6 stays with LPs,
+        <p class="note" id="swapPoolNote">Constant-product AMM. 0.3% fee on every swap: 5/6 stays with LPs,
         1/6 goes to the Mithril Vault. Price is the live pool ratio.</p>
       </div>
 
@@ -77,7 +83,7 @@
         </div>
         <button id="swapApproveBtn" class="btn hidden">Approve ALE first</button>
         <button id="swapBtn" class="btn primary">Swap</button>
-        <p class="note">ALE → GNOT needs an ALE approval for the swap realm first.
+        <p class="note" id="swapDirNote">ALE → GNOT needs an ALE approval for the swap realm first.
         GNOT → ALE sends GNOT with the transaction.</p>
       </div>
 
@@ -87,7 +93,7 @@
         <label>Add — GNOT
           <input id="liqGnot" type="number" min="0" step="any" placeholder="e.g. 1">
         </label>
-        <label>Add — ALE
+        <label><span id="liqAleLabel">Add — ALE</span>
           <input id="liqAle" type="number" min="0" step="any" placeholder="e.g. 10">
         </label>
         <p class="note">New deposits must match the pool ratio within 1%.
@@ -114,6 +120,20 @@
         <button id="faucetBtn" class="btn">Claim 100 ALE from Faucet</button>
         <p class="note">Faucet: 100 ALE per call, once per 100 blocks per address.
         ALE is a testnet-only token with no monetary value.</p>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Token</p>
+        <h2>GNS Token</h2>
+        <table class="stats">
+          <tr><td>Your GNS balance</td><td class="num" id="gnsBal">—</td></tr>
+          <tr><td>Total supply</td><td class="num" id="gnsSupply">—</td></tr>
+          <tr><td>Decimals</td><td class="num">6</td></tr>
+        </table>
+        <a class="btn" href="https://beta.gnoswap.io" target="_blank" rel="noopener">Get GNS on GnoSwap</a>
+        <p class="note">GNS is GnoSwap's real governance token — not ours, and it has
+        no faucet. Buy it on GnoSwap: wrap GNOT → wGNOT, then swap wGNOT → GNS.
+        Testnet only, no real value.</p>
       </div>
     </div>
   </section>
@@ -242,7 +262,7 @@
 
 <footer>
   <div class="foot-rule"><span>◆</span></div>
-  <p>Tavern Finance — Onyx testnet. Testnet GNOT and ALE only; no real value, no promised returns.
+  <p>Tavern Finance — Onyx testnet. Testnet GNOT, ALE and GNS only; no real value, no promised returns.
   ALE price feed is owner-set; liquidation is deferred to v2. Source: realm packages under <code>realm/</code>.</p>
 </footer>
 
