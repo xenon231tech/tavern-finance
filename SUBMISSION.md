@@ -112,16 +112,36 @@ spent: 5 GNOT sits in the swap pool (deployer holds 5,000,000 LP shares) and 5 G
 the lend pool (deployer supply balance 5,000,000), both recoverable via RemoveLiquidity /
 Withdraw. Sunk cost (fees + deposits) ≈ 11.54 GNOT.
 
-Live state verified via qeval on Onyx: Swap Reserves (5,000,000 GNOT, 50,000,000 ALE),
+Live state verified via qeval on Onyx at deploy (30 Nov ~04:23 WIB): Swap Reserves (5,000,000 GNOT, 50,000,000 ALE),
 TotalShares 5,000,000, Fees (0,0,0,0); Lend PoolStats supplied 5,000,000 / borrowed 0 /
 cash 5,000,000; Vault VaultStats staked 10,000,000; ALE TotalSupply 500,000,000,000 base;
 deployer ALE balance 499,940,000,000 (500,000 − 50 swap − 10 vault). All 4 realms render
 HTTP 200 on gnoweb.
 
-Remaining before announcing: one live swap from the user's Adena Account 1 (his step,
-his funds) to confirm the write path on Onyx. Frontend needs no deploy — it is static and
-already defaults to the Onyx RPC; open `frontend/index.html` (or serve the folder)
-and connect Adena on chain-id `onyx-1`.
+Live state after user testing (qeval, 30 Nov ~04:47 WIB): Swap Reserves (55,816,085 ugnot
+GNOT, 4,493,480 base ALE), TotalShares 5,000,000; SwapStats 4 swaps, volume 52 GNOT /
+10 ALE; Fees 0.156 GNOT / 0.03 ALE, vault cut 0.026 GNOT / 0.005 ALE; Lend PoolStats
+supplied 16,000,000 / borrowed 0 / cash 16,000,000; Vault VaultStats staked 110,000,000
+base (110 ALE), fees accrued 0.0255 GNOT / 0.005 ALE; ALE TotalSupply 500,100,000,000
+base (500,000 + 100 faucet claim). The user confirmed the full write path himself on
+Onyx: faucet claim (100 ALE), swaps GNOT→ALE and ALE→GNOT, Lend supply, Vault stake —
+all from his own Adena Account 1. (Note: the pool is heavily imbalanced after his
+50 GNOT swap — 55.8 GNOT vs 4.49 ALE — so swap rates are currently poor; rebalancing
+is a deployer/owner action, not yet done.)
+
+## Demo video
+
+`docs/demo-video.mp4` — 1:28, 1920×1080, 25 fps, H.264 + AAC, 8.9 MB (recorded
+30 Nov 2026, ~04:40 WIB). English narration (Piper `en_US-lessac-medium`). Ken-Burns
+zoompan over real captures only: live Vercel frontend (Swap / Lend / Vault tabs, live
+Onyx numbers as captured: pool 5.9995 GNOT / 41.687511 ALE, 5,000,000 LP shares,
+1 swap / 1 GNOT volume / 0.003 GNOT fees / 0.0005 vault cut; Lend supplied 6 GNOT /
+borrowed 0; Vault staked 10 ALE, APY 0.00%), a 2×2 grid of the four live gnoweb realm
+pages, and a real swap executed on a local gnodev with the same 5 GNOT + 50 ALE seed
+(0.1 GNOT → 0.977508 ALE, height 9, gas 10,337,992). No live-chain transaction was
+made for the video; the live pool was left untouched. Public link (hosted on the
+Vercel site, verified 200, video/mp4, 9,329,623 bytes):
+https://tavern-finance-xenon231techs-projects.vercel.app/demo-video.mp4
 
 ## Files
 
