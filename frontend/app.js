@@ -183,6 +183,9 @@ async function refreshAll() {
     await fetchHeight();
     const alePrice = await refreshLend();
     await Promise.all([refreshSwap(), refreshAle(), refreshVault(alePrice)]);
+    // Recompute the swap quote too: after a swap the pool moves, and a stale
+    // quote + stale minOut makes the next identical swap revert on slippage.
+    await updateQuote();
   } catch (e) {
     setStatus('Read error: ' + e.message + ' — retrying.', true);
   }
