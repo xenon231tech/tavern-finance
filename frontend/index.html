@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavern Finance — Swap · Lend · Vault (Onyx testnet)</title>
+<link rel="icon" type="image/png" href="logo-final-512.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img class="logo" src="logo-final-512.png" alt="Tavern Finance — gold chart line rising into an arrowhead" width="58" height="58">
+    <div>
+      <p class="eyebrow">Est. on Gno.land · Onyx testnet</p>
+      <h1>Tavern Finance</h1>
+      <p class="sub">Swap &nbsp;·&nbsp; Lend &nbsp;·&nbsp; Vault</p>
+    </div>
+  </div>
+  <div class="wallet">
+    <span id="netBadge" class="badge">Testnet only — play money</span>
+    <button id="connectBtn" class="btn primary">Connect Adena</button>
+    <div id="walletInfo" class="hidden">
+      <span id="walletAddr"></span>
+      <span id="walletBal"></span>
+      <span id="walletAle"></span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="swap">Swap</button>
+  <button class="tab" data-tab="lend">Lend</button>
+  <button class="tab" data-tab="vault">Vault</button>
+  <span class="rpc-note">RPC: <code id="rpcLabel"></code> · refreshes every 10s</span>
+</nav>
+
+<main>
+  <p id="txStatus" class="status"></p>
+
+  <!-- ============ SWAP ============ -->
+  <section id="tab-swap" class="tabpage">
+    <div class="grid">
+      <div class="card">
+        <p class="eyebrow">AMM Pool</p>
+        <h2>GNOT / ALE Pool</h2>
+        <table class="stats">
+          <tr><td>GNOT reserve</td><td class="num" id="swapResG">—</td></tr>
+          <tr><td>ALE reserve</td><td class="num" id="swapResA">—</td></tr>
+          <tr><td>Price</td><td class="num hero-num" id="swapPrice">—</td></tr>
+          <tr><td>Total LP shares</td><td class="num" id="swapShares">—</td></tr>
+          <tr><td>Your LP shares</td><td class="num" id="swapMyShares">—</td></tr>
+          <tr><td>Fees collected (GNOT / ALE)</td><td class="num" id="swapFees">—</td></tr>
+          <tr><td>Vault cut of fees (GNOT / ALE)</td><td class="num" id="swapVaultCut">—</td></tr>
+          <tr><td>Swaps / volume</td><td class="num" id="swapVolume">—</td></tr>
+        </table>
+        <p class="note">Constant-product AMM. 0.3% fee on every swap: 5/6 stays with LPs,
+        1/6 goes to the Mithril Vault. Price is the live pool ratio.</p>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Trade</p>
+        <h2>Swap</h2>
+        <label>Direction
+          <select id="swapDir">
+            <option value="g2a">GNOT → ALE</option>
+            <option value="a2g">ALE → GNOT</option>
+          </select>
+        </label>
+        <label>Amount in
+          <input id="swapIn" type="number" min="0" step="any" placeholder="e.g. 0.1">
+          <span class="unit" id="swapInUnit">GNOT</span>
+        </label>
+        <div class="quote-box">
+          <div class="quote">You receive (est.): <b id="swapQuote">—</b> <span id="swapOutUnit">ALE</span></div>
+          <div class="quote">Minimum out (0.5% slippage): <b id="swapMinOut">—</b></div>
+        </div>
+        <button id="swapApproveBtn" class="btn hidden">Approve ALE first</button>
+        <button id="swapBtn" class="btn primary">Swap</button>
+        <p class="note">ALE → GNOT needs an ALE approval for the swap realm first.
+        GNOT → ALE sends GNOT with the transaction.</p>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Provide</p>
+        <h2>Liquidity</h2>
+        <label>Add — GNOT
+          <input id="liqGnot" type="number" min="0" step="any" placeholder="e.g. 1">
+        </label>
+        <label>Add — ALE
+          <input id="liqAle" type="number" min="0" step="any" placeholder="e.g. 10">
+        </label>
+        <p class="note">New deposits must match the pool ratio within 1%.
+        First deposit sets the price.</p>
+        <button id="liqApproveBtn" class="btn">Approve ALE</button>
+        <button id="liqAddBtn" class="btn primary">Add Liquidity</button>
+        <hr>
+        <label>Remove — LP shares
+          <input id="liqShares" type="number" min="0" step="any" placeholder="e.g. 100000">
+        </label>
+        <button id="liqRemoveBtn" class="btn danger">Remove Liquidity</button>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Token</p>
+        <h2>ALE Token</h2>
+        <table class="stats">
+          <tr><td>Your ALE balance</td><td class="num" id="aleBal">—</td></tr>
+          <tr><td>Total supply</td><td class="num" id="aleSupply">—</td></tr>
+          <tr><td>Max supply</td><td class="num">1,000,000 ALE</td></tr>
+          <tr><td>Decimals</td><td class="num">6</td></tr>
+        </table>
+        <button id="faucetBtn" class="btn">Claim 100 ALE from Faucet</button>
+        <p class="note">Faucet: 100 ALE per call, once per 100 blocks per address.
+        ALE is a testnet-only token with no monetary value.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LEND ============ -->
+  <section id="tab-lend" class="tabpage hidden">
+    <div class="grid">
+      <div class="card">
+        <p class="eyebrow">Lending Pool</p>
+        <h2>GNOT Lending Pool</h2>
+        <table class="stats">
+          <tr><td>Total supplied</td><td class="num" id="lendSupplied">—</td></tr>
+          <tr><td>Total borrowed</td><td class="num" id="lendBorrowed">—</td></tr>
+          <tr><td>Reserve</td><td class="num" id="lendReserve">—</td></tr>
+          <tr><td>Cash in pool</td><td class="num" id="lendCash">—</td></tr>
+          <tr><td>Utilization</td><td class="num" id="lendUtil">—</td></tr>
+          <tr><td>Borrow APR (est.)</td><td class="num hero-num" id="lendBorrowApr">—</td></tr>
+          <tr><td>Supply APR (est.)</td><td class="num hero-num" id="lendSupplyApr">—</td></tr>
+          <tr><td>ALE price feed</td><td class="num" id="lendAlePrice">—</td></tr>
+        </table>
+        <p class="note">Interest accrues per block. Borrow rate rises with utilization
+        (demo curve, ~50–250% APR). 10% of interest goes to the reserve, 90% to suppliers.</p>
+        <p class="note warn">Honest limits: the ALE price is a manual owner-set feed
+        (testnet placeholder, not a real oracle). <b>Liquidation is not implemented yet</b>
+        — it is deferred to v2. Borrow responsibly: an under-collateralised position
+        cannot be liquidated by the protocol today.</p>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Earn</p>
+        <h2>Supply GNOT</h2>
+        <table class="stats">
+          <tr><td>Your supply balance</td><td class="num" id="lendMySupply">—</td></tr>
+        </table>
+        <label>Amount (GNOT)
+          <input id="lendSupplyAmt" type="number" min="0" step="any" placeholder="e.g. 1">
+        </label>
+        <button id="lendSupplyBtn" class="btn primary">Supply</button>
+        <hr>
+        <label>Withdraw — supply shares
+          <input id="lendWithdrawAmt" type="number" min="0" step="any" placeholder="shares">
+        </label>
+        <button id="lendWithdrawBtn" class="btn">Withdraw</button>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Borrow</p>
+        <h2>Borrow GNOT</h2>
+        <table class="stats">
+          <tr><td>Your ALE collateral</td><td class="num" id="lendMyColl">—</td></tr>
+          <tr><td>Your debt</td><td class="num" id="lendMyDebt">—</td></tr>
+          <tr><td>Health factor</td><td class="num" id="lendHF">—</td></tr>
+        </table>
+        <label>Add collateral (ALE)
+          <input id="lendCollAmt" type="number" min="0" step="any" placeholder="e.g. 20">
+        </label>
+        <button id="lendCollApproveBtn" class="btn">Approve ALE</button>
+        <button id="lendCollBtn" class="btn primary">Add Collateral</button>
+        <hr>
+        <label>Borrow (GNOT)
+          <input id="lendBorrowAmt" type="number" min="0" step="any" placeholder="e.g. 0.5">
+        </label>
+        <button id="lendBorrowBtn" class="btn primary">Borrow</button>
+        <p class="note">Collateral factor 50%. You may borrow while health factor stays ≥ 1.00.</p>
+        <hr>
+        <label>Repay (GNOT)
+          <input id="lendRepayAmt" type="number" min="0" step="any" placeholder="e.g. 0.5">
+        </label>
+        <button id="lendRepayBtn" class="btn">Repay</button>
+        <label>Remove collateral (ALE)
+          <input id="lendRemoveCollAmt" type="number" min="0" step="any" placeholder="e.g. 5">
+        </label>
+        <button id="lendRemoveCollBtn" class="btn danger">Remove Collateral</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VAULT ============ -->
+  <section id="tab-vault" class="tabpage hidden">
+    <div class="grid">
+      <div class="card">
+        <p class="eyebrow">Mithril Vault</p>
+        <h2>Real Fee Sharing</h2>
+        <table class="stats">
+          <tr><td>Total ALE staked</td><td class="num" id="vaultStaked">—</td></tr>
+          <tr><td>Fees accrued (GNOT)</td><td class="num" id="vaultFeesG">—</td></tr>
+          <tr><td>Fees accrued (ALE)</td><td class="num" id="vaultFeesA">—</td></tr>
+          <tr><td>Fees claimed (GNOT / ALE)</td><td class="num" id="vaultClaimed">—</td></tr>
+          <tr><td>First fee block</td><td class="num" id="vaultFirstFee">—</td></tr>
+          <tr><td>APY (from actual fees)</td><td class="num hero-num" id="vaultApy">—</td></tr>
+        </table>
+        <p class="note">Stakers earn a pro-rata share of the <b>real</b> swap fees the
+        TavernSwap realm sends to this vault (1/6 of the 0.3% swap fee).
+        No yield is minted, no return is promised.</p>
+        <p class="note">APY is computed from fees actually accrued since the first fee
+        block, annualised over elapsed blocks. It is <b>0 until fees exist</b> and is an
+        observation of the past, not a promise of future returns.</p>
+        <p class="note">Rule: fees that arrive while nobody is staked wait, and are
+        assigned to the first stakers who arrive afterwards.</p>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">Your Position</p>
+        <h2>Your Stake</h2>
+        <table class="stats">
+          <tr><td>Your staked ALE</td><td class="num" id="vaultMyStake">—</td></tr>
+          <tr><td>Your pending rewards (GNOT)</td><td class="num" id="vaultMyPendG">—</td></tr>
+          <tr><td>Your pending rewards (ALE)</td><td class="num" id="vaultMyPendA">—</td></tr>
+          <tr><td>Your claimed (GNOT / ALE)</td><td class="num" id="vaultMyClaimed">—</td></tr>
+        </table>
+        <label>Stake (ALE)
+          <input id="vaultStakeAmt" type="number" min="0" step="any" placeholder="e.g. 10">
+        </label>
+        <button id="vaultApproveBtn" class="btn">Approve ALE</button>
+        <button id="vaultStakeBtn" class="btn primary">Stake</button>
+        <hr>
+        <button id="vaultClaimBtn" class="btn primary">Claim Rewards</button>
+        <label>Unstake (ALE)
+          <input id="vaultUnstakeAmt" type="number" min="0" step="any" placeholder="e.g. 5">
+        </label>
+        <button id="vaultUnstakeBtn" class="btn danger">Unstake (auto-claims)</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-rule"><span>◆</span></div>
+  <p>Tavern Finance — Onyx testnet. Testnet GNOT and ALE only; no real value, no promised returns.
+  ALE price feed is owner-set; liquidation is deferred to v2. Source: realm packages under <code>realm/</code>.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
