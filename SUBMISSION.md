@@ -1,7 +1,8 @@
 # Tavern Finance — Submission Notes (Gnome Tavern Hackathon)
 
-**Status: built + verified locally. NOT yet deployed to Onyx. Deploy plan below awaits approval.
-Nothing here has been submitted to DoraHacks, uploaded, or deployed anywhere.**
+**Status: DEPLOYED LIVE on Onyx testnet 30 Nov 2026 (~04:10–04:23 WIB). All 9 txs
+succeeded, live state verified via qeval + gnoweb (see "Live deployment" below).
+Nothing here has been submitted to DoraHacks yet.**
 
 ## What it is
 
@@ -73,42 +74,52 @@ swap-price oracle, avoiding a cross-realm import and an oracle-manipulation surf
   `docs/vault.png` (staked 10 ALE, fees 0.00005 GNOT / 0.0005 ALE, APY 0.00% with the
   too-few-blocks note). All on-screen numbers were checked against the chain state above.
 
-## Exact deploy plan (Onyx testnet — awaiting approval)
+## Live deployment (Onyx testnet — EXECUTED 30 Nov 2026, user-approved)
 
 Chain: Onyx, chain-id `onyx-1`, RPC `https://rpc.latest.testnets.gno.land:443`,
-gnoweb `https://latest.testnets.gno.land`. Min fee 1 ugnot / 1,000 gas;
-storage deposit 100 ugnot / byte of deployed package.
+gnoweb `https://latest.testnets.gno.land`. Min fee 1 ugnot / 1,000 gas.
 
 Deployer/keeper: gnokey key **`tavern`**, address
-`g1wxpdsh7kt77eg4pm4wc2jx9lm5q5afnx6y053r` — balance **95.5184 GNOT** verified
-on-chain 30 Nov 2026. Funding sources: the tavern key (deploy + seed) and the user's
-own Adena **Account 1 (299.395171 GNOT)** as seed/player funds once live; the user
-interacts from his own Adena address after deploy.
+`g1wxpdsh7kt77eg4pm4wc2jx9lm5q5afnx6y053r` — balance **95.5184 GNOT** before,
+**73.9807 GNOT** after (sequence 14). Funding sources: the tavern key (deploy + seed)
+and the user's own Adena **Account 1 (299.395171 GNOT)** as seed/player funds once live;
+the user interacts from his own Adena address after deploy.
 
 Method (same as Tavern Dice, already proven live): `gnokey` cannot reach the public RPC
-from this VM, so each tx is built offline (`gnokey maketx`), signed offline
-(`gnokey sign`), amino-binary encoded, and broadcast with `curl` to `broadcast_tx_commit`.
+from this VM, so each tx was built offline (`gnokey maketx`), signed offline
+(`gnokey sign`, account 3536), amino-binary encoded, and broadcast with `curl` POST
+JSON-RPC `broadcast_tx_commit` — GET broadcast fails with an empty reply for txs over
+~16KB. Realm addresses verified against the chain derivation
+(sha256("pkgPath:"+path)[:20], bech32 hrp "g").
 
-| # | Tx | Amount / args | Gas-wanted | Fee | Storage deposit (est.) |
-|---|---|---|---|---|---|
-| 1 | `addpkg` ale_token (`realm/ale_token/ale_token.gno`) | init mints 500,000 ALE to deployer | 25,000,000 | 25,000 ugnot | ~707,100 ugnot (7,071 B) |
-| 2 | `addpkg` tavern_swap | — | 25,000,000 | 25,000 ugnot | ~1,235,400 ugnot (12,354 B) |
-| 3 | `addpkg` ale_lend | — | 25,000,000 | 25,000 ugnot | ~1,520,300 ugnot (15,203 B) |
-| 4 | `addpkg` mithril_vault | — | 25,000,000 | 25,000 ugnot | ~948,000 ugnot (9,480 B) |
-| 5 | `call` ale_token.`Approve` | spender = swap realm `g19jaldjf7h2x6m4dkkzrj3ltqeqc905wng29aw0`, 50,000,000 (50 ALE) | 15,000,000 | 15,000 ugnot | — |
-| 6 | `call` tavern_swap.`AddLiquidity` | aleIn 50,000,000, send 5,000,000ugnot (5 GNOT) | 15,000,000 | 15,000 ugnot | — |
-| 7 | `call` ale_lend.`Supply` | 5,000,000, send 5,000,000ugnot (5 GNOT) | 15,000,000 | 15,000 ugnot | — |
-| 8 | `call` ale_token.`Approve` | spender = vault realm `g1nwg7a8qs45q2wksla9g7zf8t24hac6elwzkylf`, 10,000,000 (10 ALE) | 15,000,000 | 15,000 ugnot | — |
-| 9 | `call` mithril_vault.`Stake` | 10,000,000 (10 ALE) | 15,000,000 | 15,000 ugnot | — |
+| # | Tx | Hash | Height | Gas used / wanted |
+|---|---|---|---|---|
+| 1 | `addpkg` ale_token | `d464fc4a8eac7c1a504a8c19d6de04e0df52c47c13aeebe84b59f86e12c6f062` | 1508711 | 16,413,989 / 25,000,000 |
+| 2 | `addpkg` tavern_swap (retry; first attempt OutOfGas at 25M, fee 25,000 charged) | `5f632b55e6cb62e67e4196be7461831637badee925717cf1d82b571900686331` | 1508795 | 27,587,985 / 30,000,000 |
+| 3 | `addpkg` ale_lend | `e41cb70fc5bd1f114f45913d10e9c2e34b018729d3fc55c606944a57b1c1f3f5` | 1508838 | 32,364,918 / 35,000,000 |
+| 4 | `addpkg` mithril_vault | `1f0583f82264501c85c555d8296d25a15bdf07b8d4df59030dd46feb3d55f247` | 1508840 | 23,817,220 / 30,000,000 |
+| 5 | `call` ale_token.`Approve` (swap, 50 ALE) | `21b543b7f0e0d31b78b6b88c4c0b33030c1883d39ae2942ba56b34cf1707300c` | 1508859 | 5,612,993 / 15,000,000 |
+| 6 | `call` tavern_swap.`AddLiquidity` (50 ALE + 5 GNOT) | `64b0be4259eedfc7aa02f8f942cc355a3d0262be79d2b9fce32061536996c6df` | 1508861 | 10,291,439 / 15,000,000 |
+| 7 | `call` ale_lend.`Supply` (5 GNOT) | `c0671d9ca0dfdd4005ed7e39e0b4c0e5425417e22899a6802e96f2af3a925a37` | 1508862 | 5,186,026 / 15,000,000 |
+| 8 | `call` ale_token.`Approve` (vault, 10 ALE) | `89ee2ef7828c21e19904fa5cfe14d6eb70a21391f0599f314b57a248fd664a7a` | 1508864 | 5,613,293 / 15,000,000 |
+| 9 | `call` mithril_vault.`Stake` (10 ALE) | `d4d77c24c50f7a7f71049bd197cc6246751292fa52e8172d4c4bfe1ef6d23722` | 1508866 | 10,975,183 / 15,000,000 |
 
-**Totals from the tavern key:** 10 GNOT seeded (5 pool + 5 lend) + ≈ 4.41 GNOT storage
-deposits + ≈ 0.175 GNOT fees ≈ **14.6 GNOT** — well within the 95.5184 GNOT balance.
-Gas-wanted uses the Tavern Dice lesson (its deploy took 21,502,917 gas; 8M failed
-OutOfGas) plus margin over the 11.42M max call observed locally.
+**Actual cost: 21.5377 GNOT total** (95.5184 → 73.9807) vs the 14.6 estimate. The
+overrun is entirely storage deposits: **11.3177 GNOT actual vs 4.41 estimated** —
+the deposit lands tens of blocks after the deploy block, at ~160 ugnot/byte on average,
+not the 100/byte the estimate assumed. Fees only 0.22 GNOT. The 10 GNOT seed is NOT
+spent: 5 GNOT sits in the swap pool (deployer holds 5,000,000 LP shares) and 5 GNOT in
+the lend pool (deployer supply balance 5,000,000), both recoverable via RemoveLiquidity /
+Withdraw. Sunk cost (fees + deposits) ≈ 11.54 GNOT.
 
-Post-deploy verification (before announcing): qeval `Reserves()`, `PoolStats()`,
-`VaultStats()` on Onyx + gnoweb render of each realm + one live swap from the user's
-Adena Account 1 (his step, his funds). Frontend needs no deploy — it is static and
+Live state verified via qeval on Onyx: Swap Reserves (5,000,000 GNOT, 50,000,000 ALE),
+TotalShares 5,000,000, Fees (0,0,0,0); Lend PoolStats supplied 5,000,000 / borrowed 0 /
+cash 5,000,000; Vault VaultStats staked 10,000,000; ALE TotalSupply 500,000,000,000 base;
+deployer ALE balance 499,940,000,000 (500,000 − 50 swap − 10 vault). All 4 realms render
+HTTP 200 on gnoweb.
+
+Remaining before announcing: one live swap from the user's Adena Account 1 (his step,
+his funds) to confirm the write path on Onyx. Frontend needs no deploy — it is static and
 already defaults to the Onyx RPC; open `frontend/index.html` (or serve the folder)
 and connect Adena on chain-id `onyx-1`.
 
