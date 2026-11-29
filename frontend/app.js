@@ -29,6 +29,7 @@ const RPC = params.get('rpc') || DEFAULT_RPC;
 
 let account = null; // { address, coins, chainId }
 let chainHeight = 0;
+let poolG = 0, poolA = 0; // live swap reserves (raw ugnot / base ALE) for the ratio auto-fill
 
 const $ = (id) => document.getElementById(id);
 
@@ -83,6 +84,7 @@ async function refreshSwap() {
     qeval(`${SWAP_PATH}.SwapStats()`),
   ]);
   const [g, a] = intsIn(res);
+  poolG = g; poolA = a; // live reserves for the Add-Liquidity ratio auto-fill
   $('swapResG').textContent = ugnotToGnot(g) + ' GNOT';
   $('swapResA').textContent = aleToAle(a) + ' ALE';
   $('swapPrice').textContent = g > 0
@@ -336,6 +338,19 @@ $('liqAddBtn').addEventListener('click', () => {
   const g = needAmount('liqGnot', 'GNOT amount'); if (!g) return;
   const a = needAmount('liqAle', 'ALE amount'); if (!a) return;
   runTx('Add liquidity', () => [SWAP_PATH, 'AddLiquidity', [String(aleToBase(a))], gnotToUgnot(g)]);
+});
+/* Auto-fill the other side of an Add Liquidity deposit at the live pool ratio.
+   The realm rejects deposits whose ratio is off by more than 1%, so typing
+   round numbers on both sides always failed while the pool was imbalanced.
+   Programmatic .value assignment does not fire 'input', so the two listeners
+   cannot loop. */
+$('liqGnot').addEventListener('input', () => {
+  const g = numInput('liqGnot');
+  if (g > 0 && poolG > 0 && poolA > 0) $('liqAle').value = (g * poolA / poolG).toFixed(6);
+});
+$('liqAle').addEventListener('input', () => {
+  const a = numInput('liqAle');
+  if (a > 0 && poolG > 0 && poolA > 0) $('liqGnot').value = (a * poolG / poolA).toFixed(6);
 });
 $('liqRemoveBtn').addEventListener('click', () => {
   const s = needAmount('liqShares', 'share amount'); if (!s) return;
