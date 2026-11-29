@@ -247,13 +247,15 @@ async function connectWallet() {
 async function doContract(pkgPath, func, args, sendUgnot) {
   const a = getAdena();
   if (!account) throw new Error('Connect Adena first.');
-  // Adena needs a non-empty `send` (omitting it => "invalid format"), and
-  // Gno rejects "0ugnot" (parseCoins: non-positive coin amount). Zero-funds
-  // calls (Approve, Faucet, Stake, Claim) therefore send 1 ugnot of dust —
-  // the realms ignore sent GNOT (Faucet/Approve/Stake/Claim never read it).
+  // Send-field rules, learned the hard way (3 attempts):
+  //   "0ugnot"  -> chain parseCoins error (non-positive coin amount)
+  //   omitted   -> Adena "invalid format" (the key must be present)
+  //   "1ugnot"  -> /vm.UnobservedSendError (realm never observes the coins)
+  // Correct value for zero-funds calls is the EMPTY string: Adena builds a
+  // valid tx, ParseCoins("") is empty coins, and nothing is unobserved.
   const value = {
     caller: account.address,
-    send: Math.max(sendUgnot, 1) + 'ugnot',
+    send: sendUgnot > 0 ? sendUgnot + 'ugnot' : '',
     pkg_path: pkgPath,
     func: func,
     args: args,
