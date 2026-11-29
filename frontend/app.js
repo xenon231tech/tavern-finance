@@ -247,16 +247,19 @@ async function connectWallet() {
 async function doContract(pkgPath, func, args, sendUgnot) {
   const a = getAdena();
   if (!account) throw new Error('Connect Adena first.');
+  // Gno rejects "0ugnot" (parseCoins: non-positive coin amount) — omit
+  // `send` entirely for zero-funds calls (Approve, Faucet, Stake...).
+  const value = {
+    caller: account.address,
+    pkg_path: pkgPath,
+    func: func,
+    args: args,
+  };
+  if (sendUgnot > 0) value.send = sendUgnot + 'ugnot';
   const res = await a.DoContract({
     messages: [{
       type: '/vm.m_call',
-      value: {
-        caller: account.address,
-        send: sendUgnot + 'ugnot',
-        pkg_path: pkgPath,
-        func: func,
-        args: args,
-      },
+      value: value,
     }],
     gasFee: GAS_FEE,
     gasWanted: GAS_WANTED,
